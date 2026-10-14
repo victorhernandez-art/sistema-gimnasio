@@ -79,7 +79,7 @@ Set-Content -Path (Join-Path $winOut "DESINSTALAR.bat") -Value $desinstalarConte
 $dpSource = Join-Path $root "DigitalPersonaBridge\publish"
 if (-not (Test-Path (Join-Path $dpSource "DigitalPersonaBridge.exe"))) {
     Write-Host "       Compilando puente DigitalPersonaBridge..." -ForegroundColor Gray
-    & dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -o $dpSource --nologo -v quiet
+    & dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -r win-x64 --self-contained true -o $dpSource --nologo -v quiet
 }
 if (Test-Path $dpSource) {
     $dpDest = Join-Path $winOut "PuenteBiometrico"
@@ -126,10 +126,7 @@ Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $winOut "ww
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $winOut "license.json")
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $winOut "gym.db*")
 
-# Copiar configuraciones con Workstation GC si existen
-if (Test-Path (Join-Path $root "Publish\GymWeb.runtimeconfig.json")) {
-    Copy-Item -Force (Join-Path $root "Publish\GymWeb.runtimeconfig.json") (Join-Path $winOut "GymWeb.runtimeconfig.json")
-}
+# La configuración de runtime la genera de forma nativa dotnet publish como self-contained (includedFrameworks)
 
 # Crear carpetas vacias necesarias
 New-Item -ItemType Directory -Force -Path (Join-Path $winOut "wwwroot\img\socios") | Out-Null
@@ -142,26 +139,13 @@ if (Test-Path $zipOut) { Remove-Item -Force $zipOut }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($winOut, $zipOut, [System.IO.Compression.CompressionLevel]::Fastest, $false)
 
-# Duplicar también con nombres previos por compatibilidad si tu página web tiene enlaces fijos
-$zipV25 = Join-Path $dist "Instalador_GymWeb_Windows_v2.5.zip"
-Copy-Item -Force $zipOut $zipV25
-
-$zipV21 = Join-Path $dist "Instalador_GymWeb_Windows_v2.1.zip"
-Copy-Item -Force $zipOut $zipV21
-
-# Crear también carpeta lista y limpia descomprimida para pruebas: dist/Instalador_GymWeb_Windows_v2.6
-$folderV26 = Join-Path $dist "Instalador_GymWeb_Windows_v2.6"
-if (Test-Path $folderV26) { Remove-Item -Recurse -Force $folderV26 }
-New-Item -ItemType Directory -Force -Path $folderV26 | Out-Null
-robocopy $winOut $folderV26 /E /R:1 /W:1 /NP | Out-Null
-
 $zipItem = Get-Item $zipOut
 $sizeMb = [math]::Round($zipItem.Length / 1MB, 2)
 
 Write-Host "`n============================================================" -ForegroundColor Green
 Write-Host " ¡INSTALADOR COMPLETO v2.6 GENERADO CON EXITO!" -ForegroundColor Green
-Write-Host " Archivo listo para subir a tu pagina web:" -ForegroundColor Green
-Write-Host "  ZIP v2.6: $zipOut" -ForegroundColor Cyan
-Write-Host "  ZIP v2.5: $zipV25 (Copia identica por compatibilidad)" -ForegroundColor Cyan
-Write-Host "  Tamano:   $sizeMb MB" -ForegroundColor Cyan
+Write-Host " Archivo listo para subir a tu pagina web / GitHub Release:" -ForegroundColor Green
+Write-Host "  Ruta:   $zipOut" -ForegroundColor Cyan
+Write-Host "  Tamano: $sizeMb MB" -ForegroundColor Cyan
 Write-Host "============================================================`n" -ForegroundColor Green
+

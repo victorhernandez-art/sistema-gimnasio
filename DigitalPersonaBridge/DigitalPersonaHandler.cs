@@ -90,18 +90,25 @@ public class DigitalPersonaHandler
         {
             if (!OperatingSystem.IsWindows()) return false;
 
-            // Consultar registro de Windows para dispositivos USB DigitalPersona
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB");
-            if (key != null)
+            // 1. Consultar registro de Windows para dispositivos USB DigitalPersona (VID 05BA = DigitalPersona / HID Global)
+            using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\USB"))
             {
-                foreach (var subKeyName in key.GetSubKeyNames())
+                if (key != null)
                 {
-                    // VID_05BA = DigitalPersona, Inc. (PID_000A = U.are.U 4500)
-                    if (subKeyName.Contains("VID_05BA", StringComparison.OrdinalIgnoreCase))
+                    foreach (var subKeyName in key.GetSubKeyNames())
                     {
-                        return true;
+                        if (subKeyName.Contains("VID_05BA", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
                     }
                 }
+            }
+
+            // 2. Consultar servicio del controlador Non-WBF (dpusbf / dpfp)
+            using (var srvKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\dpusbf"))
+            {
+                if (srvKey != null) return true;
             }
         }
         catch { }

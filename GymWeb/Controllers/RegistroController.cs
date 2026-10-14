@@ -311,4 +311,61 @@ public class RegistroController : AuthController
             .ToListAsync();
         return View(registros);
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Eliminar(int id, string? desde, string? hasta)
+    {
+        var reg = await _db.Registros.FindAsync(id);
+        if (reg == null)
+        {
+            TempData["Error"] = "El registro de visita no fue encontrado o ya fue eliminado.";
+            return RedirectToAction(nameof(Historial), new { desde, hasta });
+        }
+
+        var precio = reg.PrecioVisita;
+        var nombre = !string.IsNullOrWhiteSpace(reg.NombreVisita) ? reg.NombreVisita : "Visita de día";
+        bool esVisitaDia = !reg.IdSocio.HasValue;
+
+        _db.Registros.Remove(reg);
+        await _db.SaveChangesAsync();
+        LiveSyncService.NotifyVisitasChanged();
+
+        if (esVisitaDia && precio > 0)
+        {
+            TempData["Success"] = $"Visita '{nombre}' cancelada exitosamente. Se descontaron {GymWeb.Helpers.AppSettings.MonedaSimbolo}{precio:N2} de la caja diaria.";
+        }
+        else
+        {
+            TempData["Success"] = "Registro de visita eliminado correctamente.";
+        }
+
+        return RedirectToAction(nameof(Historial), new { desde, hasta });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EliminarAjax([FromForm] int id)
+    {
+        var reg = await _db.Registros.FindAsync(id);
+        if (reg == null)
+        {
+            return Json(new { ok = false, msg = "El registro no fue encontrado o ya fue eliminado." });
+        }
+
+        var precio = reg.PrecioVisita;
+        var nombre = !string.IsNullOrWhiteSpace(reg.NombreVisita) ? reg.NombreVisita : "Visita de día";
+        bool esVisitaDia = !reg.IdSocio.HasValue;
+
+        _db.Registros.Remove(reg);
+        await _db.SaveChangesAsync();
+        LiveSyncService.NotifyVisitasChanged();
+
+        string mensaje = (esVisitaDia && precio > 0)
+            ? $"Visita '{nombre}' cancelada exitosamente. Se descontaron {GymWeb.Helpers.AppSettings.MonedaSimbolo}{precio:N2} de la caja diaria."
+            : "Registro de visita eliminado correctamente.";
+
+        return Json(new { ok = true, msg = mensaje, id = id, montoDescontado = precio, esVisitaDia = esVisitaDia });
+    }
 }
+

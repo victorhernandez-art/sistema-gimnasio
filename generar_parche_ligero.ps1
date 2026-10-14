@@ -8,10 +8,10 @@ $dist = Join-Path $root "dist"
 $patchOut = Join-Path $dist "Parche-Ligero"
 $patchFiles = Join-Path $patchOut "archivos"
 $tempBuild = Join-Path $dist "temp_light_build"
-$zipOut = Join-Path $dist "Parche_Ligero_GymWeb.zip"
+$zipOut = Join-Path $dist "Parche_GymWeb_v2.6.1.zip"
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
-Write-Host "   GENERANDO MICRO-PARCHE LIGERO GYMWEB (~2 MB)" -ForegroundColor Cyan
+Write-Host "   GENERANDO PARCHE LIGERO GYMWEB v2.6.1" -ForegroundColor Cyan
 Write-Host "   (Actualizaciones de código C#, vistas Razor y correcciones)" -ForegroundColor Cyan
 Write-Host "============================================================`n" -ForegroundColor Cyan
 
@@ -30,6 +30,9 @@ $gymWebProj = Join-Path $root "GymWeb\GymWeb.csproj"
 Write-Host " [3/4] Preparando archivos esenciales de actualización..." -ForegroundColor Yellow
 Copy-Item -Force (Join-Path $tempBuild "GymWeb.dll") (Join-Path $patchFiles "GymWeb.dll")
 Copy-Item -Force (Join-Path $tempBuild "GymWeb.pdb") (Join-Path $patchFiles "GymWeb.pdb")
+if (Test-Path (Join-Path $root "Publish\GymWeb.runtimeconfig.json")) {
+    Copy-Item -Force (Join-Path $root "Publish\GymWeb.runtimeconfig.json") (Join-Path $patchFiles "GymWeb.runtimeconfig.json")
+}
 
 # Usar el visor nativo autocontenido x64 probado de GymApp_bin
 $selfContainedApp = Join-Path $root "GymApp_bin"
@@ -61,7 +64,7 @@ if (Test-Path (Join-Path $tempBuild "wwwroot")) {
 $dpSource = Join-Path $root "DigitalPersonaBridge\publish"
 if (-not (Test-Path (Join-Path $dpSource "DigitalPersonaBridge.exe"))) {
     Write-Host "       Compilando puente DigitalPersonaBridge..." -ForegroundColor Gray
-    & dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -o $dpSource --nologo -v quiet
+    & dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -r win-x64 --self-contained true -o $dpSource --nologo -v quiet
 }
 if (Test-Path $dpSource) {
     $dpDest = Join-Path $patchFiles "PuenteBiometrico"
@@ -78,7 +81,9 @@ if (Test-Path $waSource) {
     Copy-Item -Force (Join-Path $waSource "package.json") $waDest
     Copy-Item -Force (Join-Path $waSource "INICIAR-WHATSAPP-GATEWAY.bat") $waDest
     if (Test-Path (Join-Path $waSource "node_modules")) {
-        Copy-Item -Recurse -Force (Join-Path $waSource "node_modules") (Join-Path $waDest "node_modules")
+        $waDestModules = Join-Path $waDest "node_modules"
+        if (-not (Test-Path $waDestModules)) { New-Item -ItemType Directory -Path $waDestModules -Force | Out-Null }
+        robocopy (Join-Path $waSource "node_modules") $waDestModules /E /R:1 /W:1 /NP | Out-Null
     }
     Copy-Item -Force (Join-Path $waSource "INICIAR-WHATSAPP-GATEWAY.bat") (Join-Path $patchOut "INICIAR-WHATSAPP-GATEWAY.bat") -ErrorAction SilentlyContinue
     Write-Host "       Modulo WhatsApp Gateway incluido." -ForegroundColor Green
@@ -100,8 +105,8 @@ Copy-Item -Force (Join-Path $root "PROBAR-LECTOR-USB.ps1") (Join-Path $patchFile
 $readmePath = Join-Path $patchOut "LEEME_INSTRUCCIONES.txt"
 $readmeText = @"
 ========================================================================
-   GYMPRO / GYMWEB - PARCHE DE ACTUALIZACION v2.5
-   Red Local (Celular/Tablet) + Soporte Lector Huella + WhatsApp Masivo
+   GYMPRO / GYMWEB - PARCHE DE ACTUALIZACION v2.6
+   Actualizador en 1 Clic + Filtros Difusión + WhatsApp Masivo + Huella
 ========================================================================
 
 ¿COMO INSTALAR EL PARCHE? (SUPER FACIL - 1 PASO)
@@ -116,23 +121,18 @@ NOTA DE SEGURIDAD PARA TU BASE DE DATOS:
 Tus socios, cobros, fotos, membresias y pagos NO se tocan ni se borran.
 Tu base de datos queda 100% intacta y segura.
 
-NOVEDADES INCLUIDAS EN ESTE PARCHE:
+NOVEDADES Y CORRECCIONES EN ESTE PARCHE v2.6.1:
 ------------------------------------------------------------------------
-1. ACCESO POR RED LOCAL Y SINCRONIZACION EN TIEMPO REAL:
-   - Conectate desde cualquier celular o tablet escaneando el codigo QR.
-   - Todo cambio que hagas en el celular (ej. editar socio) se actualiza
-     al instante en la PC principal sin recargar la pantalla.
-
-2. LECTOR DE HUELLA DIGITALPERSONA U.ARE.U 4500:
-   - Soporte nativo para enrolar y leer huellas dactilares.
-   - El puente biométrico inicia automáticamente en segundo plano junto con el sistema.
-   - En el sistema verás el indicador 'Lector conectado' en color verde.
-
-3. DIFUSION MASIVA POR WHATSAPP 100% AUTOMATICA:
-   - Modo 1 (Recomendado): Vincula tu WhatsApp escaneando el código QR
-     desde el sistema (Bot en segundo plano). El envío se realiza 100%
-     desatendido directamente por internet sin abrir pestañas ni mover el mouse.
-   - Modo 2: Envío por navegador con Auto-Enter automático de Windows.
+1. CANCELACION DE VISITAS DE DIA CON DESCUENTO EN CAJA:
+   - Nuevo botón de eliminación en Historial de Visitas.
+   - Descuento 100% automático e inmediato del monto en el Corte del Día y Caja.
+2. PUENTE BIOMETRICO DIGITALPERSONA AUTOCONTENIDO:
+   - Se eliminó el requisito de instalar .NET 9 en las computadoras clientes.
+   - Detección automática del lector U.are.U 4500 (VID_05BA / dpusbf).
+3. INICIO AUTOMATICO Y ROBUSTO:
+   - Corrección de rutas para iniciar el lector desde accesos directos o búsquedas.
+4. ACTUALIZADOR AUTOMATICO EN 1 CLIC (IN-APP AUTO-UPDATER):
+   - Notificación y actualización directa desde la interfaz.
 ========================================================================
 "@
 [System.IO.File]::WriteAllText($readmePath, $readmeText, [System.Text.Encoding]::UTF8)
@@ -144,25 +144,19 @@ try { Remove-Item -Recurse -Force $tempBuild -ErrorAction SilentlyContinue } cat
 try { Remove-Item -Recurse -Force $tempAppBuild -ErrorAction SilentlyContinue } catch { }
 
 # 4. Empaquetar ZIP ligero
-Write-Host " [4/4] Creando archivo ZIP ultraligero..." -ForegroundColor Yellow
+Write-Host " [4/4] Creando archivo ZIP del parche v2.6.1..." -ForegroundColor Yellow
 if (Test-Path $zipOut) { Remove-Item -Force $zipOut }
-$zipV25 = Join-Path $dist "Parche_GymWeb_v2.5.zip"
-if (Test-Path $zipV25) { Remove-Item -Force $zipV25 }
-$zipV20 = Join-Path $dist "Parche_GymWeb_v2.0.zip"
-if (Test-Path $zipV20) { Remove-Item -Force $zipV20 }
-$zipV21 = Join-Path $dist "Parche_GymWeb_v2.1.zip"
-if (Test-Path $zipV21) { Remove-Item -Force $zipV21 }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($patchOut, $zipV25, [System.IO.Compression.CompressionLevel]::Optimal, $false)
-Copy-Item -Force $zipV25 $zipOut
+[System.IO.Compression.ZipFile]::CreateFromDirectory($patchOut, $zipOut, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
-$zipItem = Get-Item $zipV25
+$zipItem = Get-Item $zipOut
 $sizeMb = [math]::Round($zipItem.Length / 1MB, 2)
 
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host " ¡MICRO-PARCHE LIGERO GENERADO CON ÉXITO!" -ForegroundColor Green
-Write-Host " Archivo listo para enviar por WhatsApp / Correo:" -ForegroundColor Green
+Write-Host " ¡PARCHE v2.6.1 GENERADO CON ÉXITO!" -ForegroundColor Green
+Write-Host " Archivo listo para subir a GitHub Release / Enviar a Clientes:" -ForegroundColor Green
 Write-Host "  Ruta:   $zipOut" -ForegroundColor Cyan
 Write-Host "  Tamaño: $sizeMb MB" -ForegroundColor Cyan
 Write-Host "============================================================`n" -ForegroundColor Green
+

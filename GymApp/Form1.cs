@@ -20,6 +20,7 @@ public partial class Form1 : Form
     private string _targetUrl = "http://localhost:5080";
     private Process? _spawnedBackend;
     private Process? _spawnedBio;
+    private Process? _spawnedBridge;
     private int _retryCount = 0;
     private Form? _whatsAppForm;
     private WebView2? _whatsAppWebView;
@@ -138,8 +139,34 @@ public partial class Form1 : Form
         // 2. Si no responde, asegurar que GymWeb.exe y BioService.exe arranquen
         if (string.IsNullOrEmpty(activeUrl))
         {
-            EnsureProcessRunning("GymWeb", Path.Combine(baseDir, "GymWeb.exe"), out _spawnedBackend);
+            string gymWebPath = Path.Combine(baseDir, "GymWeb.exe");
+            if (!File.Exists(gymWebPath))
+            {
+                string[] candidatePaths = {
+                    Path.Combine(baseDir, "GymWeb", "bin", "Debug", "net9.0", "GymWeb.exe"),
+                    Path.Combine(baseDir, "dist", "GymWeb-Windows", "GymWeb.exe"),
+                    Path.Combine(baseDir, "Publish", "GymWeb.exe")
+                };
+                foreach (var candidate in candidatePaths)
+                {
+                    if (File.Exists(candidate))
+                    {
+                        gymWebPath = candidate;
+                        break;
+                    }
+                }
+            }
+
+            EnsureProcessRunning("GymWeb", gymWebPath, out _spawnedBackend);
             EnsureProcessRunning("BioService", Path.Combine(baseDir, "BioService", "BioService.exe"), out _spawnedBio);
+
+            string dpBridgePath = Path.Combine(baseDir, "PuenteBiometrico", "DigitalPersonaBridge.exe");
+            if (!File.Exists(dpBridgePath))
+                dpBridgePath = Path.Combine(baseDir, "DigitalPersonaBridge", "publish", "DigitalPersonaBridge.exe");
+            if (!File.Exists(dpBridgePath))
+                dpBridgePath = Path.Combine(baseDir, "DigitalPersonaBridge.exe");
+
+            EnsureProcessRunning("DigitalPersonaBridge", dpBridgePath, out _spawnedBridge);
 
             _lblStatus.Text = "Iniciando motor de base de datos y servidor local...\nEsto tomará solo unos segundos.";
 
@@ -405,6 +432,15 @@ public partial class Form1 : Form
             if (_spawnedBio != null && !_spawnedBio.HasExited)
             {
                 _spawnedBio.Kill(true);
+            }
+        }
+        catch { }
+
+        try
+        {
+            if (_spawnedBridge != null && !_spawnedBridge.HasExited)
+            {
+                _spawnedBridge.Kill(true);
             }
         }
         catch { }

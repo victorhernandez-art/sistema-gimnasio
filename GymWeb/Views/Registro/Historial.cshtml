@@ -1,7 +1,9 @@
 @model IEnumerable<GymWeb.Models.Registro>
+@using System.Text.Encodings.Web
 @{
     string desde = ViewBag.Desde;
     string hasta = ViewBag.Hasta;
+    string moneda = GymWeb.Helpers.AppSettings.MonedaSimbolo;
 }
 
 <div class="card">
@@ -9,6 +11,21 @@
         <div class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Historial de Visitas</div>
         <a asp-action="Index" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success" style="margin-bottom:16px;display:flex;align-items:center;gap:10px;">
+            <i class="fa-solid fa-circle-check" style="font-size:18px;"></i>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger" style="margin-bottom:16px;display:flex;align-items:center;gap:10px;">
+            <i class="fa-solid fa-circle-exclamation" style="font-size:18px;"></i>
+            <span>@TempData["Error"]</span>
+        </div>
+    }
 
     <form method="get" style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:flex-end;">
         <div class="form-group">
@@ -32,6 +49,7 @@
                     <th>Tipo</th>
                     <th>Nombre</th>
                     <th style="text-align:right;">Monto</th>
+                    <th style="text-align:center;width:90px;">Acción</th>
                 </tr>
             </thead>
             <tbody>
@@ -54,7 +72,8 @@
                             <td colspan="3" style="text-align:right;font-size:13px;color:var(--text-muted);">
                                 Subtotal @diaActual?.ToString("dd/MM/yyyy")
                             </td>
-                            <td style="text-align:right;color:var(--accent);">@GymWeb.Helpers.AppSettings.MonedaSimbolo@totalDia.ToString("N2")</td>
+                            <td style="text-align:right;color:var(--accent);">@moneda@totalDia.ToString("N2")</td>
+                            <td></td>
                         </tr>
                     }
                     totalDia = 0;
@@ -64,6 +83,7 @@
                 totalGeneral += r.PrecioVisita;
                 var esSocio = r.IdSocio.HasValue;
                 var s = r.IdSocioNavigation;
+                string nombreVisual = esSocio ? (s?.NombreCompleto ?? $"Socio #{r.IdSocio}") : (r.NombreVisita ?? "Visita de día");
                 <tr>
                     <td class="text-muted" style="font-size:12px;">@r.FechaCreacion?.ToString("dd/MM/yyyy HH:mm")</td>
                     <td>
@@ -102,12 +122,31 @@
                     <td style="text-align:right;font-size:13px;">
                         @if (r.PrecioVisita > 0)
                         {
-                            <span style="color:#4ade80;">@GymWeb.Helpers.AppSettings.MonedaSimbolo@r.PrecioVisita.ToString("N2")</span>
+                            <span style="color:#4ade80;font-weight:600;">@moneda@r.PrecioVisita.ToString("N2")</span>
                         }
                         else
                         {
                             <span class="text-muted">—</span>
                         }
+                    </td>
+                    <td style="text-align:center;">
+                        <button type="button" class="btn btn-sm"
+                                style="background:rgba(239,68,68,0.12);color:#ef4444;border:1px solid rgba(239,68,68,0.25);border-radius:var(--radius-sm);padding:5px 10px;cursor:pointer;font-size:12px;transition:all 0.2s;"
+                                onmouseover="this.style.background='rgba(239,68,68,0.25)'"
+                                onmouseout="this.style.background='rgba(239,68,68,0.12)'"
+                                onclick="confirmarEliminarVisita(@r.Idregistro, '@(Html.Raw(JavaScriptEncoder.Default.Encode(nombreVisual)))', @r.PrecioVisita.ToString(System.Globalization.CultureInfo.InvariantCulture), @(esSocio ? "false" : "true"))"
+                                title="@(esSocio ? "Eliminar registro de entrada" : "Cancelar visita de día y descontar de caja")">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                </tr>
+            }
+            @if (!lista.Any())
+            {
+                <tr>
+                    <td colspan="5" style="text-align:center;color:var(--text-muted);padding:40px;">
+                        <i class="fa-solid fa-clock-rotate-left" style="font-size:32px;margin-bottom:10px;display:block;opacity:0.3;"></i>
+                        No hay visitas registradas en este periodo.
                     </td>
                 </tr>
             }
@@ -118,7 +157,8 @@
                     <td colspan="3" style="text-align:right;font-size:13px;color:var(--text-muted);">
                         Subtotal @diaActual?.ToString("dd/MM/yyyy")
                     </td>
-                    <td style="text-align:right;color:var(--accent);">@GymWeb.Helpers.AppSettings.MonedaSimbolo@totalDia.ToString("N2")</td>
+                    <td style="text-align:right;color:var(--accent);">@moneda@totalDia.ToString("N2")</td>
+                    <td></td>
                 </tr>
             }
             </tbody>
@@ -133,8 +173,39 @@
         @if (totalGeneral > 0)
         {
             <span style="background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.3);border-radius:var(--radius);padding:6px 16px;font-weight:700;color:#4ade80;font-size:15px;">
-                <i class="fa-solid fa-coins"></i> Total cobrado: @GymWeb.Helpers.AppSettings.MonedaSimbolo@totalGeneral.ToString("N2")
+                <i class="fa-solid fa-coins"></i> Total cobrado: @moneda@totalGeneral.ToString("N2")
             </span>
         }
     </div>
 </div>
+
+@* Formulario invisible para eliminación de visitas *@
+<form id="formEliminarVisita" method="post" asp-action="Eliminar" style="display:none;">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="id" id="eliminarVisitaId" />
+    <input type="hidden" name="desde" value="@desde" />
+    <input type="hidden" name="hasta" value="@hasta" />
+</form>
+
+<script>
+function confirmarEliminarVisita(id, nombre, precio, esVisitaDia) {
+    const moneda = '@moneda';
+    let mensaje = "";
+    if (esVisitaDia) {
+        mensaje = `⚠️ ¿Deseas cancelar y eliminar la visita de día "${nombre}"?\n\n` +
+                  `• Se eliminará del registro e historial de visitas.\n` +
+                  (precio > 0 ? `• Se descontarán ${moneda}${precio.toFixed(2)} AUTOMÁTICAMENTE de la CAJA DIARIA y de los reportes.\n\n` : `\n`) +
+                  `¿Confirmar cancelación?`;
+    } else {
+        mensaje = `¿Deseas eliminar el registro de asistencia del socio "${nombre}"?`;
+    }
+
+    if (!confirm(mensaje)) {
+        return;
+    }
+
+    // Enviar por formulario POST protegido con token antiforgery
+    document.getElementById('eliminarVisitaId').value = id;
+    document.getElementById('formEliminarVisita').submit();
+}
+</script>

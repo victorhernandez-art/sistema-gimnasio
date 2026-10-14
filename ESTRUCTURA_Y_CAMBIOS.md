@@ -250,6 +250,40 @@ Se resolvió la incompatibilidad con diferentes lectores USB del mercado mediant
 
 ---
 
+## 🚀 Release v2.6.1 — Novedades, Correcciones y Estabilización
+
+Se generó la versión oficial **v2.6.1** para sincronizar automáticamente a todos los clientes existentes (tanto de la v2.5 como de la primera compilación de la v2.6) mediante el **Actualizador Automático en 1 Clic**:
+
+### 1. 🎟️ Cancelación de Visitas de Día y Descuento Automático en Caja:
+- **Botón de Eliminación en Historial de Visitas (`Registro/Historial.cshtml`):**
+  - Columna dedicada "Acción" con botón rojo (`fa-trash-can`) en cada fila.
+  - Alerta de confirmación advirtiendo el monto exacto que se descontará de la caja diaria.
+- **Descuento Inmediato en Contabilidad (`RegistroController.cs`):**
+  - Endpoints `Eliminar` y `EliminarAjax` con protección `[ValidateAntiForgeryToken]`.
+  - Como el **Corte del Día** (`visitas.Sum(r => r.PrecioVisita)`), **Arqueo de Efectivo** y **Reportes de Visitas** se calculan dinámicamente sobre la tabla `registros`, al eliminar una visita de día el importe se descuenta en tiempo real sin descuadres.
+  - Emite `LiveSyncService.NotifyVisitasChanged()` para sincronizar instantáneamente otras pantallas y celulares en la red LAN.
+
+### 2. 🖐️ Puente Biométrico DigitalPersona Autocontenido (Zero Dependencies):
+- **Problema Detectado en Clientes:** La versión anterior de `DigitalPersonaBridge.exe` era dependiente del framework y fallaba con el error `Failed to resolve hostfxr.dll [not found]. Error code: 0x80008083` en computadoras sin .NET 9.
+- **Solución Implementada:**
+  - Se recompiló `DigitalPersonaBridge` en modo **Self-Contained (Autocontenido x64)** con todas las DLLs del runtime embebidas (`hostfxr.dll`, `coreclr.dll`, etc.).
+  - El cliente **ya no necesita instalar .NET** ni ningún software adicional.
+  - Detección USB mejorada en `DigitalPersonaHandler.cs` reconociendo el hardware `VID_05BA` y el servicio `dpusbf` bajo *Authentication Devices*.
+- **Corrección de Ejecución desde Búsquedas:**
+  - Los scripts `INICIAR-PUENTE-BIOMETRICO.bat` ahora fijan explícitamente `cd /d "%~dp0"`. Se eliminó por completo el comando `dotnet run` para evitar que Windows ejecute en la carpeta de resultados de búsqueda.
+  - Integración en `GymApp/Form1.cs` y `Iniciar Gym.bat` para arrancar el puente en segundo plano de forma desatendida.
+
+### 3. 📦 Política de Empaquetado Limpio y Único en `dist/`:
+- `generar_parche_ligero.ps1` y `generar_instalador.ps1` configurados para generar **un solo archivo de parche (`Parche_GymWeb_v2.6.1.zip`)** y **un solo instalador (`Instalador_GymWeb_Windows_v2.6.zip`)**.
+- Ya no se duplican archivos con nombres legacy (`v2.5`, `v2.1`, etc.) ni se copian archivos al Escritorio del usuario.
+
+### ⏳ PENDIENTE / SEGUIMIENTO (Turno de la Tarde):
+- [ ] **Acceso Biométrico DigitalPersona:** El cliente se encuentra probando el nuevo parche v2.6.1 con el puente autocontenido.
+- [ ] Confirmar que el indicador en GymWeb cambie a `🟢 Lector conectado`.
+- [ ] Validar la captura y enrolamiento físico de la huella al colocar el dedo sobre el lector U.are.U 4500.
+
+---
+
 ## 🛒 Tienda POS E-Commerce (Módulo de Ventas Rediseñado v2.2)
 
 Se transformó por completo el módulo administrativo tradicional de "Ventas" en una experiencia moderna tipo **E-COMMERCE + PUNTO DE VENTA (POS)** inspirada en aplicaciones fitness profesionales:
@@ -1062,6 +1096,18 @@ Esta sección documenta la mecánica técnica y los componentes ajustados para m
   - **`dist/Instalador_GymWeb_Windows_v2.6.zip`** *(~146.37 MB)*: Instalador principal oficial de la versión v2.6.
   - **`dist/Instalador_GymWeb_Windows_v2.5.zip`** y **`dist/Instalador_GymWeb_Windows_v2.1.zip`**: Copias idénticas actualizadas por compatibilidad para enlaces existentes de la página web.
   - **`dist/Instalador_GymWeb_Windows_v2.6/`**: Carpeta limpia y lista para pruebas inmediatas sin necesidad de descomprimir.
+  - **Copia directa en Escritorio:** `C:\Users\vic_c\Desktop\Instalador_GymWeb_Windows_v2.6.zip` y `Parche_Ligero_GymWeb.zip`.
+
+---
+
+### [2026-10-13] Corrección Crítica de Arranque en Modo Autónomo y Regeneración de Entregables v2.6
+* **Diagnóstico de Bloqueo en Pantalla de Carga:**
+  - `Gym.exe` quedaba congelado en la pantalla oscura *"Iniciando motor de base de datos..."* porque `GymWeb.exe` se cerraba inmediatamente al arrancar solicitando la instalación de .NET 9.
+  - *Causa raíz:* En `generar_instalador.ps1` se sobreescribía `GymWeb.runtimeconfig.json` con una versión no autocontenida que declaraba `"frameworks"` en lugar de `"includedFrameworks"`.
+* **Solución Implementada:**
+  - Se blindó `generar_instalador.ps1` y `generar_parche_ligero.ps1` para preservar la configuración nativa generada por `dotnet publish` con `includedFrameworks`.
+  - Se corrigió `GymApp/Form1.cs` para resolver rutas relativas candidatas de `GymWeb.exe` en desarrollo y producción.
+  - Se regeneraron con éxito el instalador completo (`Instalador_GymWeb_Windows_v2.6.zip`) y el micro-parche ligero (`Parche_Ligero_GymWeb.zip`).
 
 
 

@@ -12,15 +12,24 @@ echo Iniciando puente en ws://localhost:8080...
 echo (Mantén esta ventana abierta mientras captures huellas en GymPro)
 echo.
 
-if exist "PuenteBiometrico\DigitalPersonaBridge.exe" (
-    cd PuenteBiometrico
+if exist "%~dp0DigitalPersonaBridge.exe" (
+    "%~dp0DigitalPersonaBridge.exe"
+) else if exist "%~dp0PuenteBiometrico\DigitalPersonaBridge.exe" (
+    cd "%~dp0PuenteBiometrico"
     DigitalPersonaBridge.exe
-) else if exist "DigitalPersonaBridge\publish\DigitalPersonaBridge.exe" (
-    cd DigitalPersonaBridge\publish
+) else if exist "%~dp0publish\DigitalPersonaBridge.exe" (
+    cd "%~dp0publish"
     DigitalPersonaBridge.exe
-) else if exist "DigitalPersonaBridge.exe" (
+) else if exist "%~dp0..\PuenteBiometrico\DigitalPersonaBridge.exe" (
+    cd "%~dp0..\PuenteBiometrico"
+    DigitalPersonaBridge.exe
+) else if exist "%~dp0..\DigitalPersonaBridge\publish\DigitalPersonaBridge.exe" (
+    cd "%~dp0..\DigitalPersonaBridge\publish"
     DigitalPersonaBridge.exe
 ) else (
-    echo [ERROR] No se encontro DigitalPersonaBridge.exe
-    pause
+    echo [ERROR] No se encontro DigitalPersonaBridge.exe en esta carpeta.
+    echo Asegurate de que los archivos del puente biometrico esten presentes.
+    echo.
 )
+
+pause
