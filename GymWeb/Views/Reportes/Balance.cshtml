@@ -1,0 +1,318 @@
+@using GymWeb.Models
+@using GymWeb.Helpers
+@{
+    var gastos = (List<Gasto>)ViewBag.Gastos;
+    var ventas = (List<Detallesalidum>)ViewBag.Ventas;
+    var visitas = (List<Registro>)ViewBag.Visitas;
+    var pagos = (List<Pago>)ViewBag.Pagos;
+    decimal totalPagos = (decimal)ViewBag.TotalPagos;
+    decimal totalVentas = (decimal)ViewBag.TotalVentas;
+    decimal totalVisitas = (decimal)ViewBag.TotalVisitas;
+    decimal totalIngresos = (decimal)ViewBag.TotalIngresos;
+    decimal totalGastos = (decimal)ViewBag.TotalGastos;
+    decimal totalNeto = (decimal)ViewBag.TotalNeto;
+    string mes = (string)ViewBag.Mes;
+    string mesDisplay = (string)ViewBag.MesDisplay;
+    DateTime mesSeleccionado = DateTime.ParseExact(mes + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    string mesAnterior = mesSeleccionado.AddMonths(-1).ToString("yyyy-MM");
+    string mesSiguiente = mesSeleccionado.AddMonths(1).ToString("yyyy-MM");
+    var gastosPorCategoria = gastos
+        .GroupBy(g => g.Categoria)
+        .Select(g => new { Categoria = g.Key, Total = g.Sum(x => x.Monto) })
+        .OrderByDescending(x => x.Total)
+        .ToList();
+    var gastosPorMetodo = gastos
+        .GroupBy(g => g.MetodoPago)
+        .Select(g => new { Metodo = g.Key, Total = g.Sum(x => x.Monto) })
+        .OrderByDescending(x => x.Total)
+        .ToList();
+}
+
+<div class="card" style="max-width:1100px;">
+    <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-scale-balanced"></i> Balance mensual — @mesDisplay</div>
+        <div style="display:flex;gap:8px;">
+            <a asp-action="ExportarBalance" asp-route-mes="@mes" class="btn btn-sm" style="background:#16a34a;color:#fff;">
+                <i class="fa-solid fa-file-excel"></i> Excel
+            </a>
+            <a asp-action="Index" class="btn btn-outline btn-sm"><i class="fa-solid fa-arrow-left"></i> Reportes</a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible"><i class="fa-solid fa-circle-check"></i> @TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible"><i class="fa-solid fa-circle-xmark"></i> @TempData["Error"]</div>
+    }
+
+    <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:20px;flex-wrap:wrap;">
+        <a asp-action="Balance" asp-route-mes="@mesAnterior" class="btn btn-outline" title="Mes anterior">
+            <i class="fa-solid fa-chevron-left"></i> Anterior
+        </a>
+        <form method="get" asp-action="Balance" style="display:flex;gap:10px;align-items:flex-end;">
+            <div>
+                <label class="form-label">Mes</label>
+                <input type="month" name="mes" value="@mes" class="form-control" />
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Consultar</button>
+        </form>
+        <a asp-action="Balance" asp-route-mes="@mesSiguiente" class="btn btn-outline" title="Mes siguiente">
+            Siguiente <i class="fa-solid fa-chevron-right"></i>
+        </a>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px;">
+        <div style="background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.28);border-radius:12px;padding:16px;">
+            <div style="color:#38bdf8;font-size:11px;font-weight:700;text-transform:uppercase;">Pagos de membresías</div>
+            <div style="font-size:24px;font-weight:800;color:#38bdf8;margin-top:5px;">@AppSettings.MonedaSimbolo@totalPagos.ToString("N2")</div>
+        </div>
+        <div style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.28);border-radius:12px;padding:16px;">
+            <div style="color:#34d399;font-size:11px;font-weight:700;text-transform:uppercase;">Ventas de productos</div>
+            <div style="font-size:24px;font-weight:800;color:#34d399;margin-top:5px;">@AppSettings.MonedaSimbolo@totalVentas.ToString("N2")</div>
+        </div>
+        <div style="background:rgba(167,139,250,.08);border:1px solid rgba(167,139,250,.28);border-radius:12px;padding:16px;">
+            <div style="color:#a78bfa;font-size:11px;font-weight:700;text-transform:uppercase;">Visitas de día</div>
+            <div style="font-size:24px;font-weight:800;color:#a78bfa;margin-top:5px;">@AppSettings.MonedaSimbolo@totalVisitas.ToString("N2")</div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:24px;">
+        <div style="background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.30);border-radius:12px;padding:18px;">
+            <div style="color:#4ade80;font-size:12px;font-weight:700;text-transform:uppercase;">Ingreso total</div>
+            <div style="font-size:28px;font-weight:800;color:#4ade80;">@AppSettings.MonedaSimbolo@totalIngresos.ToString("N2")</div>
+        </div>
+        <div style="background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.30);border-radius:12px;padding:18px;">
+            <div style="color:#f87171;font-size:12px;font-weight:700;text-transform:uppercase;">Gastos totales</div>
+            <div style="font-size:28px;font-weight:800;color:#f87171;">@AppSettings.MonedaSimbolo@totalGastos.ToString("N2")</div>
+        </div>
+        <div style="background:rgba(251,191,36,.10);border:2px solid rgba(251,191,36,.45);border-radius:12px;padding:18px;">
+            <div style="color:#fbbf24;font-size:12px;font-weight:800;text-transform:uppercase;">Ganancia neta</div>
+            <div style="font-size:28px;font-weight:900;color:@(totalNeto >= 0 ? "#4ade80" : "#f87171");">@AppSettings.MonedaSimbolo@totalNeto.ToString("N2")</div>
+        </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:24px;">
+        <div style="background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:16px;">
+            <div style="font-size:13px;font-weight:800;margin-bottom:10px;">
+                <i class="fa-solid fa-tags"></i> Gastos por categoría
+            </div>
+            @if (gastosPorCategoria.Count == 0)
+            {
+                <div style="color:var(--text-muted);font-size:12px;">Sin gastos registrados.</div>
+            }
+            else
+            {
+                @foreach (var item in gastosPorCategoria)
+                {
+                    <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;">
+                        <span>@item.Categoria</span>
+                        <strong style="color:#f87171;">@AppSettings.MonedaSimbolo@item.Total.ToString("N2")</strong>
+                    </div>
+                }
+            }
+        </div>
+        <div style="background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:16px;">
+            <div style="font-size:13px;font-weight:800;margin-bottom:10px;">
+                <i class="fa-solid fa-wallet"></i> Gastos por método
+            </div>
+            @if (gastosPorMetodo.Count == 0)
+            {
+                <div style="color:var(--text-muted);font-size:12px;">Sin gastos registrados.</div>
+            }
+            else
+            {
+                @foreach (var item in gastosPorMetodo)
+                {
+                    <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px;">
+                        <span>@item.Metodo</span>
+                        <strong style="color:#f87171;">@AppSettings.MonedaSimbolo@item.Total.ToString("N2")</strong>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    @if (Context.Session.GetString("UsuarioRol") == "superadmin")
+    {
+        <div style="background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:20px;">
+            <div style="font-size:15px;font-weight:800;margin-bottom:14px;"><i class="fa-solid fa-plus"></i> Registrar gasto</div>
+            <form asp-action="AgregarGasto" method="post" style="display:grid;grid-template-columns:1.1fr 2fr 1fr 1fr 1fr;gap:10px;align-items:end;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="mes" value="@mes" />
+                <div>
+                    <label class="form-label">Fecha</label>
+                    <input type="date" name="fecha" value="@mesSeleccionado.ToString("yyyy-MM-dd")" class="form-control" min="@mesSeleccionado.ToString("yyyy-MM-dd")" max="@mesSeleccionado.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd")" required />
+                </div>
+                <div>
+                    <label class="form-label">Concepto</label>
+                    <input type="text" name="concepto" class="form-control" maxlength="150" placeholder="Ej. Luz, renta, limpieza" required />
+                </div>
+                <div>
+                    <label class="form-label">Categoría</label>
+                    <select name="categoria" class="form-control">
+                        <option>Servicios</option>
+                        <option>Renta</option>
+                        <option>Nómina</option>
+                        <option>Mantenimiento</option>
+                        <option>Publicidad</option>
+                        <option>Inventario</option>
+                        <option>Otro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Monto</label>
+                    <input type="number" name="monto" class="form-control" step="0.01" min="0.01" required />
+                </div>
+                <div>
+                    <label class="form-label">Método</label>
+                    <select name="metodoPago" class="form-control">
+                        <option>Efectivo</option>
+                        <option>Tarjeta</option>
+                        <option>Transferencia</option>
+                        <option>Otro</option>
+                    </select>
+                </div>
+                <div style="grid-column:1 / -1;display:flex;gap:10px;">
+                    <input type="text" name="notas" class="form-control" maxlength="255" placeholder="Notas opcionales" />
+                    <button type="submit" class="btn btn-primary" style="white-space:nowrap;"><i class="fa-solid fa-floppy-disk"></i> Guardar gasto</button>
+                </div>
+            </form>
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Concepto</th>
+                    <th>Categoría</th>
+                    <th>Método</th>
+                    <th style="text-align:right;">Monto</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (gastos.Count == 0)
+                {
+                    <tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:30px;">No hay gastos registrados en este mes.</td></tr>
+                }
+                else
+                {
+                    @foreach (var gasto in gastos)
+                    {
+                        <tr>
+                            <td>@gasto.Fecha.ToString("dd/MM/yyyy")</td>
+                            <td>
+                                <strong>@gasto.Concepto</strong>
+                                @if (!string.IsNullOrWhiteSpace(gasto.Notas))
+                                {
+                                    <div style="color:var(--text-muted);font-size:11px;">@gasto.Notas</div>
+                                }
+                            </td>
+                            <td>@gasto.Categoria</td>
+                            <td>@gasto.MetodoPago</td>
+                            <td style="text-align:right;color:#f87171;font-weight:800;">@AppSettings.MonedaSimbolo@gasto.Monto.ToString("N2")</td>
+                            <td style="text-align:right;">
+                                @if (Context.Session.GetString("UsuarioRol") == "superadmin")
+                                {
+                                    <button type="button"
+                                            class="btn btn-outline btn-sm"
+                                            style="color:#38bdf8;margin-right:6px;"
+                                            onclick="abrirEditarGasto(@gasto.IdGasto, '@gasto.Fecha.ToString("yyyy-MM-dd")', @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gasto.Concepto)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gasto.Categoria)), @gasto.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gasto.MetodoPago)), @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gasto.Notas ?? "")))">
+                                        <i class="fa-solid fa-pencil"></i>
+                                    </button>
+                                    <form asp-action="EliminarGasto" method="post" style="display:inline;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@gasto.IdGasto" />
+                                        <input type="hidden" name="mes" value="@mes" />
+                                        <button type="submit" class="btn btn-outline btn-sm" style="color:#f87171;" onclick="return confirm('¿Eliminar este gasto?');">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Context.Session.GetString("UsuarioRol") == "superadmin")
+    {
+        <div id="modalEditarGasto" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:9998;align-items:center;justify-content:center;padding:16px;">
+            <div style="width:min(620px,100%);background:#111827;border:1px solid var(--border);border-radius:16px;overflow:hidden;">
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);">
+                    <div style="font-size:16px;font-weight:800;"><i class="fa-solid fa-pencil"></i> Editar gasto</div>
+                    <button type="button" onclick="cerrarEditarGasto()" style="border:none;background:none;color:#94a3b8;font-size:20px;cursor:pointer;">&times;</button>
+                </div>
+                <form asp-action="EditarGasto" method="post" style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="editGastoId" />
+                    <input type="hidden" name="mes" value="@mes" />
+                    <div>
+                        <label class="form-label">Fecha</label>
+                        <input type="date" name="fecha" id="editGastoFecha" class="form-control" min="@mesSeleccionado.ToString("yyyy-MM-dd")" max="@mesSeleccionado.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div>
+                        <label class="form-label">Monto</label>
+                        <input type="number" name="monto" id="editGastoMonto" class="form-control" step="0.01" min="0.01" required />
+                    </div>
+                    <div style="grid-column:1 / -1;">
+                        <label class="form-label">Concepto</label>
+                        <input type="text" name="concepto" id="editGastoConcepto" class="form-control" maxlength="150" required />
+                    </div>
+                    <div>
+                        <label class="form-label">Categoría</label>
+                        <select name="categoria" id="editGastoCategoria" class="form-control">
+                            <option>Servicios</option>
+                            <option>Renta</option>
+                            <option>Nómina</option>
+                            <option>Mantenimiento</option>
+                            <option>Publicidad</option>
+                            <option>Inventario</option>
+                            <option>Otro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">Método</label>
+                        <select name="metodoPago" id="editGastoMetodo" class="form-control">
+                            <option>Efectivo</option>
+                            <option>Tarjeta</option>
+                            <option>Transferencia</option>
+                            <option>Otro</option>
+                        </select>
+                    </div>
+                    <div style="grid-column:1 / -1;">
+                        <label class="form-label">Notas</label>
+                        <input type="text" name="notas" id="editGastoNotas" class="form-control" maxlength="255" />
+                    </div>
+                    <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+                        <button type="button" onclick="cerrarEditarGasto()" class="btn btn-outline">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Guardar cambios</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            function abrirEditarGasto(id, fecha, concepto, categoria, monto, metodo, notas) {
+                document.getElementById('editGastoId').value = id;
+                document.getElementById('editGastoFecha').value = fecha;
+                document.getElementById('editGastoMonto').value = monto;
+                document.getElementById('editGastoConcepto').value = concepto;
+                document.getElementById('editGastoCategoria').value = categoria;
+                document.getElementById('editGastoMetodo').value = metodo;
+                document.getElementById('editGastoNotas').value = notas;
+                document.getElementById('modalEditarGasto').style.display = 'flex';
+            }
+            function cerrarEditarGasto() {
+                document.getElementById('modalEditarGasto').style.display = 'none';
+            }
+        </script>
+    }
+</div>

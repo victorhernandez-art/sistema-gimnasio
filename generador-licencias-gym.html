@@ -82,7 +82,7 @@
 
     .type-selector {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 8px;
       background: #0B1120;
       padding: 6px;
@@ -118,6 +118,40 @@
       background: #0284C7;
       color: #FFFFFF;
       box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+    }
+
+    .type-btn.active.module {
+      background: #F59E0B;
+      color: #090E17;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    #module-fields {
+      display: none;
+      margin-bottom: 16px;
+      padding: 14px;
+      background: rgba(245, 158, 11, 0.06);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 12px;
+    }
+
+    #module-fields input[type="file"],
+    #module-fields input[type="text"] {
+      width: 100%;
+      background: #0B1120;
+      border: 1.5px solid var(--card-border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+
+    .module-private-warning {
+      color: #FCD34D;
+      font-size: 11.5px;
+      line-height: 1.45;
+      margin-top: 8px;
     }
 
     .form-group {
@@ -308,6 +342,12 @@
     .toast.show {
       transform: translateX(-50%) translateY(0);
     }
+
+    @media (max-width: 520px) {
+      .type-selector {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -327,6 +367,9 @@
       <button type="button" id="btn-type-trial" class="type-btn" onclick="setTipo('trial')">
         ⏳ Prueba Real (7 Días)
       </button>
+      <button type="button" id="btn-type-module" class="type-btn" onclick="setTipo('modulo')">
+        🧩 Módulo Adicional
+      </button>
     </div>
 
     <div class="form-group">
@@ -337,6 +380,25 @@
     <div class="form-group">
       <label for="pc-id">Hardware PC ID del Cliente:</label>
       <input type="text" id="pc-id" placeholder="Pega el ID aquí (32 caracteres)..." autocomplete="off">
+    </div>
+
+    <div id="module-fields">
+      <div class="form-group">
+        <label for="module-code">Código del Módulo:</label>
+        <input type="text" id="module-code" value="MOD-BALANCE-MENSUAL" list="module-catalog" autocomplete="off">
+        <datalist id="module-catalog">
+          <option value="MOD-BALANCE-MENSUAL"></option>
+          <option value="MOD-RUTINAS"></option>
+          <option value="MOD-NUTRICION"></option>
+        </datalist>
+      </div>
+      <div class="form-group" style="margin-bottom:0;">
+        <label for="module-private-key">Llave privada RSA local (XML):</label>
+        <input type="file" id="module-private-key" accept=".xml,text/xml">
+        <div class="module-private-warning">
+          Esta llave nunca se incluye en GymWeb ni se envía al cliente. Úsala únicamente en este equipo.
+        </div>
+      </div>
     </div>
 
     <button class="btn-main" id="btn-submit" onclick="generarLicencia()">
@@ -379,12 +441,18 @@
       tipoActual = tipo;
       document.getElementById('btn-type-vitalicia').classList.toggle('active', tipo === 'vitalicia');
       document.getElementById('btn-type-trial').classList.toggle('active', tipo === 'trial');
+      document.getElementById('btn-type-module').classList.toggle('active', tipo === 'modulo');
       
       if (tipo === 'trial') {
         document.getElementById('btn-type-trial').classList.add('trial');
       } else {
         document.getElementById('btn-type-trial').classList.remove('trial');
       }
+      document.getElementById('btn-type-module').classList.toggle('module', tipo === 'modulo');
+      document.getElementById('module-fields').style.display = tipo === 'modulo' ? 'block' : 'none';
+      document.getElementById('btn-submit').innerHTML = tipo === 'modulo'
+        ? '🧩 Generar Clave de Módulo'
+        : (tipo === 'trial' ? '⏳ Generar Clave GYM7' : '⚡ Generar Clave GYM');
 
       if (document.getElementById('pc-id').value.trim()) {
         generarLicencia();
@@ -492,6 +560,94 @@
       return sha256(oKeyPad + hexToBin(sha256(iKeyPad + message))).toUpperCase();
     }
 
+    function base64UrlEncode(bytes) {
+      let binary = '';
+      bytes.forEach(byte => binary += String.fromCharCode(byte));
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64ToBytes(value) {
+      const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - base64.length % 4) % 4);
+      const binary = atob(padded);
+      return Uint8Array.from(binary, char => char.charCodeAt(0));
+    }
+
+    function base64UrlFromBase64(value) {
+      return value.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function readXmlRsaParameter(xmlDoc, name) {
+      const element = xmlDoc.getElementsByTagName(name)[0];
+      return element ? element.textContent.trim() : '';
+    }
+
+    async function crearClaveModulo(cleanId, moduleCode) {
+      const fileInput = document.getElementById('module-private-key');
+      if (!fileInput.files || !fileInput.files[0]) {
+        throw new Error('Selecciona el archivo gympro-module-private.xml.');
+      }
+
+      const xmlText = await fileInput.files[0].text();
+      const xmlDoc = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (xmlDoc.querySelector('parsererror')) {
+        throw new Error('El archivo seleccionado no contiene XML válido.');
+      }
+
+      const parameterNames = ['Modulus', 'Exponent', 'D', 'P', 'Q', 'DP', 'DQ', 'InverseQ'];
+      const values = {};
+      for (const name of parameterNames) {
+        values[name] = readXmlRsaParameter(xmlDoc, name);
+        if (!values[name]) {
+          throw new Error(`El archivo XML no contiene el parámetro RSA ${name}.`);
+        }
+      }
+
+      const jwk = {
+        kty: 'RSA',
+        n: base64UrlFromBase64(values.Modulus),
+        e: base64UrlFromBase64(values.Exponent),
+        d: base64UrlFromBase64(values.D),
+        p: base64UrlFromBase64(values.P),
+        q: base64UrlFromBase64(values.Q),
+        dp: base64UrlFromBase64(values.DP),
+        dq: base64UrlFromBase64(values.DQ),
+        qi: base64UrlFromBase64(values.InverseQ),
+        alg: 'RS256',
+        ext: true
+      };
+
+      const privateKey = await crypto.subtle.importKey(
+        'jwk',
+        jwk,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+
+      const normalizedModule = moduleCode.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
+      if (!normalizedModule) {
+        throw new Error('Captura un código de módulo válido.');
+      }
+
+      const payloadObject = {
+        pc: cleanId,
+        module: normalizedModule,
+        edition: 'v1'
+      };
+      const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObject));
+      const signature = new Uint8Array(await crypto.subtle.sign(
+        'RSASSA-PKCS1-v1_5',
+        privateKey,
+        payloadBytes
+      ));
+
+      return {
+        key: `GYMMOD1.${base64UrlEncode(payloadBytes)}.${base64UrlEncode(signature)}`,
+        module: normalizedModule
+      };
+    }
+
     async function generarLicencia() {
       const rawId = document.getElementById('pc-id').value.trim();
       const rawName = document.getElementById('client-name').value.trim() || 'Gimnasio';
@@ -509,6 +665,26 @@
 
       idFormateado = cleanId.match(/.{1,4}/g)?.join('-') || cleanId;
       clienteActual = rawName;
+
+      if (tipoActual === 'modulo') {
+        try {
+          const moduleCode = document.getElementById('module-code').value.trim();
+          const generated = await crearClaveModulo(cleanId, moduleCode);
+          claveActual = generated.key;
+          fechaVenceStr = 'Permanente';
+
+          resultBox.classList.remove('trial');
+          resultBadge.classList.remove('trial');
+          resultBadge.innerHTML = '🧩 Clave de Módulo Permanente Generada';
+          keyInfo.innerHTML = `Módulo <strong>${generated.module}</strong> · Activación permanente · Vinculado al Hardware PC ID`;
+          keyOutput.innerText = claveActual;
+          resultBox.style.display = 'block';
+          resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (error) {
+          alert(error.message || 'No fue posible generar la clave del módulo.');
+        }
+        return;
+      }
 
       if (tipoActual === 'trial') {
         const expDate = new Date();
@@ -549,6 +725,28 @@
 
     function obtenerMensajeWhatsApp() {
       const saludo = clienteActual && clienteActual !== 'Gimnasio' ? `*¡Hola ${clienteActual}!*` : `*¡Hola!*`;
+      
+      if (tipoActual === 'modulo') {
+        const moduleCode = (document.getElementById('module-code').value.trim() || 'MODULO-ADICIONAL').replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase();
+        return `${saludo} Muchas gracias por tu compra. 🙌
+
+Te compartimos tu clave permanente para activar el módulo adicional *${moduleCode}*:
+
+🧩 *Código del módulo:* ${moduleCode}
+🔑 *Clave de activación permanente:*
+\`${claveActual}\`
+
+💻 *Hardware PC ID registrado:*
+\`${idFormateado}\`
+
+*Instrucciones de activación:*
+1. Abre el sistema en tu computadora.
+2. Ve a *Configuración > Módulos*.
+3. Pega la clave permanente en la casilla *Activar módulo adquirido*.
+4. Presiona *Activar módulo*.
+
+La clave queda vinculada exclusivamente a tu equipo y al módulo indicado.`;
+      }
       
       if (tipoActual === 'trial') {
         return `${saludo} Te compartimos tu clave de activación para tu **Prueba Real de 7 Días** en el *Sistema de Gestión para Gimnasios*:

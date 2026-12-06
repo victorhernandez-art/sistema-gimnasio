@@ -8,10 +8,10 @@ $dist = Join-Path $root "dist"
 $patchOut = Join-Path $dist "Parche-Ligero"
 $patchFiles = Join-Path $patchOut "archivos"
 $tempBuild = Join-Path $dist "temp_light_build"
-$zipOut = Join-Path $dist "Parche_GymWeb_v2.6.1.zip"
+$zipOut = Join-Path $dist "Parche_GymWeb_v2.6.7.zip"
 
 Write-Host "`n============================================================" -ForegroundColor Cyan
-Write-Host "   GENERANDO PARCHE LIGERO GYMWEB v2.6.1" -ForegroundColor Cyan
+Write-Host "   GENERANDO PARCHE LIGERO GYMWEB v2.6.7" -ForegroundColor Cyan
 Write-Host "   (Actualizaciones de código C#, vistas Razor y correcciones)" -ForegroundColor Cyan
 Write-Host "============================================================`n" -ForegroundColor Cyan
 
@@ -62,10 +62,8 @@ if (Test-Path (Join-Path $tempBuild "wwwroot")) {
 
 # Incluir Puente Biométrico DigitalPersona (compilado)
 $dpSource = Join-Path $root "DigitalPersonaBridge\publish"
-if (-not (Test-Path (Join-Path $dpSource "DigitalPersonaBridge.exe"))) {
-    Write-Host "       Compilando puente DigitalPersonaBridge..." -ForegroundColor Gray
-    & dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -r win-x64 --self-contained true -o $dpSource --nologo -v quiet
-}
+Write-Host "       Compilando puente DigitalPersonaBridge..." -ForegroundColor Gray
+& dotnet publish (Join-Path $root "DigitalPersonaBridge\DigitalPersonaBridge.csproj") -c Release -r win-x64 --self-contained true -o $dpSource --nologo -v quiet
 if (Test-Path $dpSource) {
     $dpDest = Join-Path $patchFiles "PuenteBiometrico"
     Copy-Item -Recurse -Force $dpSource $dpDest
@@ -100,13 +98,23 @@ Copy-Item -Force (Join-Path $root "INICIAR-PUENTE-BIOMETRICO.bat") (Join-Path $p
 Copy-Item -Force (Join-Path $root "PROBAR-LECTOR-USB.bat") (Join-Path $patchFiles "PROBAR-LECTOR-USB.bat") -ErrorAction SilentlyContinue
 Copy-Item -Force (Join-Path $root "PROBAR-LECTOR-USB.bat") (Join-Path $patchOut "PROBAR-LECTOR-USB.bat") -ErrorAction SilentlyContinue
 Copy-Item -Force (Join-Path $root "PROBAR-LECTOR-USB.ps1") (Join-Path $patchFiles "PROBAR-LECTOR-USB.ps1") -ErrorAction SilentlyContinue
+Copy-Item -Force (Join-Path $root "INSTALAR-DRIVER-LECTOR-HUELLA.bat") (Join-Path $patchFiles "INSTALAR-DRIVER-LECTOR-HUELLA.bat") -ErrorAction SilentlyContinue
+Copy-Item -Force (Join-Path $root "INSTALAR-DRIVER-LECTOR-HUELLA.bat") (Join-Path $patchOut "INSTALAR-DRIVER-LECTOR-HUELLA.bat") -ErrorAction SilentlyContinue
+
+# Incluir instalador del driver de huella DigitalPersona (setup_x64.msi)
+$driverSrc = Join-Path $root "Controlador-DigitalPersona"
+if (Test-Path $driverSrc) {
+    Copy-Item -Recurse -Force $driverSrc (Join-Path $patchFiles "Controlador-DigitalPersona")
+    Copy-Item -Recurse -Force $driverSrc (Join-Path $patchOut "Controlador-DigitalPersona")
+    Write-Host "       Controlador oficial DigitalPersona (setup_x64.msi) incluido." -ForegroundColor Green
+}
 
 # Generar archivo de instrucciones amigable para el cliente
 $readmePath = Join-Path $patchOut "LEEME_INSTRUCCIONES.txt"
 $readmeText = @"
 ========================================================================
-   GYMPRO / GYMWEB - PARCHE DE ACTUALIZACION v2.6
-   Actualizador en 1 Clic + Filtros Difusión + WhatsApp Masivo + Huella
+   GYMPRO / GYMWEB - PARCHE DE ACTUALIZACION v2.6.7
+   Módulos licenciados + Balance mensual con gastos y utilidad neta
 ========================================================================
 
 ¿COMO INSTALAR EL PARCHE? (SUPER FACIL - 1 PASO)
@@ -115,24 +123,28 @@ $readmeText = @"
 2. Cierra el sistema GymPro si lo tienes abierto.
 3. Haz clic derecho en 'ACTUALIZAR.bat' y selecciona:
    -> 'Ejecutar como administrador'.
-4. Espera a que termine (toma unos 5 segundos). ¡Y LISTO!
+4. Espera a que termine (toma unos segundos). ¡Y LISTO!
 
 NOTA DE SEGURIDAD PARA TU BASE DE DATOS:
-Tus socios, cobros, fotos, membresias y pagos NO se tocan ni se borran.
+Tus socios, cobros, fotos, licencias, membresias y pagos NO se tocan ni se borran.
 Tu base de datos queda 100% intacta y segura.
 
-NOVEDADES Y CORRECCIONES EN ESTE PARCHE v2.6.1:
+NOVEDADES Y CORRECCIONES EN ESTE PARCHE v2.6.7:
 ------------------------------------------------------------------------
-1. CANCELACION DE VISITAS DE DIA CON DESCUENTO EN CAJA:
-   - Nuevo botón de eliminación en Historial de Visitas.
-   - Descuento 100% automático e inmediato del monto en el Corte del Día y Caja.
-2. PUENTE BIOMETRICO DIGITALPERSONA AUTOCONTENIDO:
-   - Se eliminó el requisito de instalar .NET 9 en las computadoras clientes.
-   - Detección automática del lector U.are.U 4500 (VID_05BA / dpusbf).
-3. INICIO AUTOMATICO Y ROBUSTO:
-   - Corrección de rutas para iniciar el lector desde accesos directos o búsquedas.
-4. ACTUALIZADOR AUTOMATICO EN 1 CLIC (IN-APP AUTO-UPDATER):
-   - Notificación y actualización directa desde la interfaz.
+1. ENTORNO DE MÓDULOS ADICIONALES:
+   - Nueva pestaña 'Módulos' en Configuración.
+   - Activación permanente vinculada al Hardware PC ID.
+   - Protección del servidor para impedir abrir módulos no autorizados.
+
+2. MÓDULO BALANCE MENSUAL:
+   - Nueva tarjeta visible dentro de Reportes.
+   - Pagos de membresías, ventas de productos y visitas de día agrupados por mes.
+   - Registro y eliminación de gastos por categoría.
+   - Cálculo automático de ingreso total, gastos totales y ganancia neta.
+
+3. ACTIVADOR DE LICENCIAS:
+   - Generador de módulos con claves GYMMOD1 firmadas mediante RSA.
+   - Las claves pueden copiarse para WhatsApp y permanecer vinculadas a un equipo.
 ========================================================================
 "@
 [System.IO.File]::WriteAllText($readmePath, $readmeText, [System.Text.Encoding]::UTF8)
@@ -144,7 +156,7 @@ try { Remove-Item -Recurse -Force $tempBuild -ErrorAction SilentlyContinue } cat
 try { Remove-Item -Recurse -Force $tempAppBuild -ErrorAction SilentlyContinue } catch { }
 
 # 4. Empaquetar ZIP ligero
-Write-Host " [4/4] Creando archivo ZIP del parche v2.6.1..." -ForegroundColor Yellow
+Write-Host " [4/4] Creando archivo ZIP del parche v2.6.7..." -ForegroundColor Yellow
 if (Test-Path $zipOut) { Remove-Item -Force $zipOut }
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -153,10 +165,16 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zipItem = Get-Item $zipOut
 $sizeMb = [math]::Round($zipItem.Length / 1MB, 2)
 
+$legacyZipOut = Join-Path $dist "Parche_Ligero_GymWeb.zip"
+Copy-Item -Force $zipOut $legacyZipOut
+Write-Host "  Copia de compatibilidad generada:" -ForegroundColor Gray
+Write-Host "  Ruta:   $legacyZipOut" -ForegroundColor Cyan
+
 Write-Host "`n============================================================" -ForegroundColor Green
-Write-Host " ¡PARCHE v2.6.1 GENERADO CON ÉXITO!" -ForegroundColor Green
+Write-Host " ¡PARCHE v2.6.7 GENERADO CON ÉXITO!" -ForegroundColor Green
 Write-Host " Archivo listo para subir a GitHub Release / Enviar a Clientes:" -ForegroundColor Green
 Write-Host "  Ruta:   $zipOut" -ForegroundColor Cyan
 Write-Host "  Tamaño: $sizeMb MB" -ForegroundColor Cyan
 Write-Host "============================================================`n" -ForegroundColor Green
+
 

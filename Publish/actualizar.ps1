@@ -1,11 +1,11 @@
 # ============================================================
 #  GymWeb - Script de Actualizacion Automatica (Parche v2.0)
 # ============================================================
-$ErrorActionPreference = "Continue"
+$ErrorActionPreference = "Stop"
 
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host "  GymWeb - Parche de Actualizacion del Sistema" -ForegroundColor Cyan
-Write-Host "  Version: 2.5 (Cobranza y Credito a Socios + Tickets WhatsApp + Auditoria)" -ForegroundColor Cyan
+Write-Host "  Version: v2.6.7 (Balance mensual y módulos adicionales licenciados)" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -119,7 +119,7 @@ try {
 } catch { }
 
 Get-Process -Name "GymWeb", "Gym" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Get-Process -Name "BioService" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process -Name "BioService", "DigitalPersonaBridge" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Seconds 1
 
 Write-Host "       Procesos detenidos correctamente." -ForegroundColor Green
@@ -130,8 +130,12 @@ Write-Host " [3/5] Aplicando archivos de actualizacion..." -ForegroundColor Yell
 
 if (Test-Path $patchFiles) {
     Get-ChildItem -Path $patchFiles -File | ForEach-Object {
-        if ($_.Name -notmatch "appsettings.*\.json|gym\.db|license\.json") {
-            Copy-Item -Path $_.FullName -Destination (Join-Path $targetDir $_.Name) -Force
+        if ($_.Name -notmatch "^(appsettings.*\.json|gym\.db|license.*\.json|pc_id\.dat)$") {
+            $destFile = Join-Path $targetDir $_.Name
+            Copy-Item -Path $_.FullName -Destination $destFile -Force -ErrorAction Stop
+            if ((Get-Item $destFile).Length -ne $_.Length) {
+                throw "No se pudo verificar la copia completa de $($_.Name)."
+            }
         }
     }
     Write-Host "       Ejecutables y librerias del sistema actualizados." -ForegroundColor Green
@@ -197,8 +201,8 @@ if (Test-Path $patchWA) {
     Write-Host "       Modulo WhatsApp Gateway (Envio Masivo Desatendido) instalado en: WhatsAppGateway\" -ForegroundColor Green
 }
 
-# Copiar nuevos lanzadores en Modo App de Escritorio, visor nativo Gym.exe, icono y script de migración si vienen en el parche
-foreach ($utilFile in @("Iniciar GymWeb.bat", "AbrirGymWeb.vbs", "Crear Acceso Directo.bat", "HABILITAR-RED-LAN.bat", "INICIAR-PUENTE-BIOMETRICO.bat", "INICIAR-WHATSAPP-GATEWAY.bat", "PROBAR-LECTOR-USB.bat", "PROBAR-LECTOR-USB.ps1", "MIGRAR-DATOS-MYSQL-A-SQLITE.bat", "app.ico", "Gym.exe", "Gym.dll", "Gym.runtimeconfig.json", "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "runtimes")) {
+# Copiar nuevos lanzadores en Modo App de Escritorio, visor nativo Gym.exe, instalador de driver huella, icono y script de migración si vienen en el parche
+foreach ($utilFile in @("Iniciar GymWeb.bat", "AbrirGymWeb.vbs", "Crear Acceso Directo.bat", "HABILITAR-RED-LAN.bat", "INICIAR-PUENTE-BIOMETRICO.bat", "INICIAR-WHATSAPP-GATEWAY.bat", "PROBAR-LECTOR-USB.bat", "PROBAR-LECTOR-USB.ps1", "INSTALAR-DRIVER-LECTOR-HUELLA.bat", "Controlador-DigitalPersona", "MIGRAR-DATOS-MYSQL-A-SQLITE.bat", "app.ico", "Gym.exe", "Gym.dll", "Gym.runtimeconfig.json", "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "runtimes")) {
     $srcUtil = Join-Path $patchRoot $utilFile
     if (-not (Test-Path $srcUtil)) { $srcUtil = Join-Path $patchFiles $utilFile }
     if (Test-Path $srcUtil) {
@@ -253,6 +257,20 @@ if ($svcGym) {
     }
 } else {
     Write-Host "       Instalacion local lista. Puedes iniciar GymWeb normalmente." -ForegroundColor Green
+}
+
+# 6.1 Iniciar Puente Biometrico DigitalPersona en segundo plano si no esta corriendo
+$dpExe = Join-Path $destDP "DigitalPersonaBridge.exe"
+if (Test-Path $dpExe) {
+    try {
+        $dpRunning = Get-Process -Name "DigitalPersonaBridge" -ErrorAction SilentlyContinue
+        if (-not $dpRunning) {
+            Start-Process -FilePath $dpExe -WorkingDirectory $destDP -WindowStyle Hidden
+            Write-Host "       Puente Biometrico DigitalPersona iniciado en segundo plano (puerto 8080)." -ForegroundColor Green
+        } else {
+            Write-Host "       Puente Biometrico DigitalPersona ya se encuentra activo en segundo plano." -ForegroundColor Green
+        }
+    } catch { }
 }
 
 # 7. Crear / Actualizar Acceso Directo en el Escritorio con icono

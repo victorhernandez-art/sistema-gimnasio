@@ -10,7 +10,13 @@ public class ConfiguracionController : SuperAdminController
 {
     private readonly GymContext _db;
     private readonly IWebHostEnvironment _env;
-    public ConfiguracionController(GymContext db, IWebHostEnvironment env) { _db = db; _env = env; }
+    private readonly ModuleLicenseService _moduleLicenses;
+    public ConfiguracionController(GymContext db, IWebHostEnvironment env, ModuleLicenseService moduleLicenses)
+    {
+        _db = db;
+        _env = env;
+        _moduleLicenses = moduleLicenses;
+    }
 
     public async Task<IActionResult> Index()
     {
@@ -27,6 +33,7 @@ public class ConfiguracionController : SuperAdminController
         ViewBag.PcId = LicenseService.GetPcId();
         ViewBag.LicenseStatus = LicenseService.GetStatus();
         ViewBag.RedLan = NetworkHelper.ObtenerInfoRed(port);
+        ViewBag.ModuleLicenses = await _moduleLicenses.GetLicensesAsync();
 
         return View(config);
     }
@@ -106,6 +113,28 @@ public class ConfiguracionController : SuperAdminController
         return RedirectToAction(nameof(Index), new { tab = "licencia" });
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ActivarModulo(string ClaveModulo)
+    {
+        var (success, message, info) = await _moduleLicenses.ActivateAsync(ClaveModulo);
+        TempData[success ? "Success" : "Error"] = message;
+        TempData["ActiveTab"] = "modulos";
+        return RedirectToAction(nameof(Index), new { tab = "modulos" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DesactivarModulo(string Modulo)
+    {
+        bool success = await _moduleLicenses.DeactivateAsync(Modulo);
+        TempData[success ? "Success" : "Error"] = success
+            ? $"Módulo {Modulo} desactivado."
+            : "No se encontró una licencia activa para ese módulo.";
+        TempData["ActiveTab"] = "modulos";
+        return RedirectToAction(nameof(Index), new { tab = "modulos" });
+    }
+
     [HttpGet]
     public IActionResult GetLicenseStatus()
     {
@@ -133,6 +162,7 @@ public class ConfiguracionController : SuperAdminController
         string? MonedaSimbolo,
         string? MonedaCodigo,
         string? Lada,
+        int? ModoRenovacionAuto,
         IFormFile? FotoFondo, 
         IFormFile? FotoLogo, 
         bool EliminarLogo = false)
@@ -152,6 +182,7 @@ public class ConfiguracionController : SuperAdminController
         existing.MonedaSimbolo      = string.IsNullOrWhiteSpace(MonedaSimbolo) ? "$" : MonedaSimbolo.Trim();
         existing.MonedaCodigo       = string.IsNullOrWhiteSpace(MonedaCodigo) ? "MXN" : MonedaCodigo.Trim().ToUpperInvariant();
         existing.Lada               = string.IsNullOrWhiteSpace(Lada) ? "52" : Lada.Trim().Replace("+", "");
+        existing.ModoRenovacionAuto = ModoRenovacionAuto ?? 0;
         existing.FechaModificacion  = DateTime.Now;
         existing.IdUsuarioModifico  = UsuarioId;
 

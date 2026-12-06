@@ -1,6 +1,6 @@
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:20px;">
+<div class="report-modules-grid">
     <a asp-action="Visitas" style="text-decoration:none;">
-        <div class="stat-card" style="cursor:pointer;">
+        <div class="stat-card report-module-card" style="cursor:pointer;">
             <div class="stat-icon orange"><i class="fa-solid fa-clipboard-list"></i></div>
             <div>
                 <div class="stat-value" style="font-size:18px;">Visitas</div>
@@ -9,7 +9,7 @@
         </div>
     </a>
     <a asp-action="CorteDia" style="text-decoration:none;">
-        <div class="stat-card" style="cursor:pointer;border:1px solid rgba(74,222,128,0.3);">
+        <div class="stat-card report-module-card" style="cursor:pointer;border:1px solid rgba(74,222,128,0.3);">
             <div class="stat-icon green"><i class="fa-solid fa-cash-register"></i></div>
             <div>
                 <div class="stat-value" style="font-size:18px;">Corte del Día</div>
@@ -18,7 +18,7 @@
         </div>
     </a>
     <a asp-action="Asistencia" style="text-decoration:none;">
-        <div class="stat-card" style="cursor:pointer;border:1px solid rgba(99,179,237,0.3);">
+        <div class="stat-card report-module-card" style="cursor:pointer;border:1px solid rgba(99,179,237,0.3);">
             <div class="stat-icon" style="background:rgba(99,179,237,0.15);color:#63b3ed;"><i class="fa-solid fa-chart-bar"></i></div>
             <div>
                 <div class="stat-value" style="font-size:18px;">Asistencia</div>
@@ -26,4 +26,91 @@
             </div>
         </div>
     </a>
+    @if (Context.Session.GetString("UsuarioRol") == "superadmin")
+    {
+        @if (ViewBag.BalanceActivo == true)
+        {
+            <a asp-action="Balance" style="text-decoration:none;">
+                <div class="stat-card report-module-card" style="cursor:pointer;border:1px solid rgba(251,191,36,0.35);">
+                    <div class="stat-icon" style="background:rgba(251,191,36,0.15);color:#fbbf24;"><i class="fa-solid fa-scale-balanced"></i></div>
+                    <div>
+                        <div class="stat-value" style="font-size:18px;">Balance mensual</div>
+                        <div class="stat-label">Ingresos, gastos y utilidad neta</div>
+                    </div>
+                </div>
+            </a>
+        }
+        else
+        {
+            <button type="button" onclick="abrirModalBalanceModulo()" style="text-decoration:none;border:none;background:none;padding:0;text-align:left;font:inherit;color:inherit;width:100%;">
+                <div class="stat-card report-module-card" style="cursor:pointer;border:1.5px solid rgba(251,191,36,0.38);position:relative;">
+                    <div class="stat-icon" style="background:rgba(251,191,36,0.15);color:#fbbf24;"><i class="fa-solid fa-scale-balanced"></i></div>
+                    <div>
+                        <div class="stat-value" style="font-size:18px;">Balance mensual</div>
+                        <div class="stat-label">Ingresos, gastos y utilidad neta</div>
+                        <div style="margin-top:6px;color:#fbbf24;font-size:11px;font-weight:800;">
+                            <i class="fa-solid fa-lock"></i> MÓDULO ADICIONAL
+                        </div>
+                    </div>
+                </div>
+            </button>
+        }
+    }
 </div>
+
+<div id="modalModuloBalance" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.82);z-index:9998;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:min(480px,100%);background:#111827;border:1px solid rgba(251,191,36,.35);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.45);overflow:hidden;">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;padding:20px;border-bottom:1px solid rgba(255,255,255,.08);">
+            <div style="display:flex;gap:12px;align-items:center;">
+                <div style="width:44px;height:44px;border-radius:12px;background:rgba(251,191,36,.15);color:#fbbf24;display:grid;place-items:center;font-size:20px;">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                </div>
+                <div>
+                    <div style="font-size:17px;font-weight:800;color:#f8fafc;">Balance mensual</div>
+                    <div style="color:#fbbf24;font-size:11px;font-weight:800;text-transform:uppercase;margin-top:3px;">Módulo adicional permanente</div>
+                </div>
+            </div>
+            <button type="button" onclick="cerrarModalBalanceModulo()" style="border:none;background:none;color:#94a3b8;font-size:20px;cursor:pointer;">&times;</button>
+        </div>
+        <div style="padding:20px;color:#cbd5e1;font-size:13.5px;line-height:1.6;">
+            Este apartado incluye el control mensual de:
+            <ul style="margin:10px 0 14px;padding-left:20px;">
+                <li>Pagos de membresías.</li>
+                <li>Ventas de productos.</li>
+                <li>Visitas de día.</li>
+                <li>Gastos registrados por categoría.</li>
+                <li>Ganancia neta: ingresos menos gastos.</li>
+            </ul>
+            <div style="background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.22);border-radius:10px;padding:12px;color:#fde68a;">
+                <i class="fa-solid fa-circle-info"></i> Disponible como módulo de pago adicional. Al adquirirlo, la activación es permanente para este equipo.
+            </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding:16px 20px;border-top:1px solid rgba(255,255,255,.08);">
+            <button type="button" onclick="cerrarModalBalanceModulo()" class="btn btn-outline btn-sm">Cerrar</button>
+            @if (Context.Session.GetString("UsuarioRol") == "superadmin")
+            {
+                <a href="/Configuracion/Index?tab=modulos&module=MOD-BALANCE-MENSUAL" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-key"></i> Solicitar / activar
+                </a>
+            }
+            else
+            {
+                <button type="button" onclick="mostrarMensajeSuperAdmin()" class="btn btn-primary btn-sm">
+                    <i class="fa-solid fa-key"></i> Solicitar activación
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    function abrirModalBalanceModulo() {
+        document.getElementById('modalModuloBalance').style.display = 'flex';
+    }
+    function cerrarModalBalanceModulo() {
+        document.getElementById('modalModuloBalance').style.display = 'none';
+    }
+    function mostrarMensajeSuperAdmin() {
+        alert('Solicita la activación de este módulo al SuperAdministrador del sistema.');
+    }
+</script>

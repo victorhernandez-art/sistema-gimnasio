@@ -4,6 +4,7 @@
     var licStatus = ViewBag.LicenseStatus as LicenseInfo ?? LicenseService.GetStatus();
     var pcId = ViewBag.PcId as string ?? LicenseService.GetPcId();
     var redLan = ViewBag.RedLan as RedLanInfo ?? NetworkHelper.ObtenerInfoRed(5080);
+    var moduleLicenses = ViewBag.ModuleLicenses as IReadOnlyList<GymWeb.Models.LicenciaModulo> ?? Array.Empty<GymWeb.Models.LicenciaModulo>();
     var activeTab = TempData["ActiveTab"]?.ToString() ?? Context.Request.Query["tab"].ToString();
     if (string.IsNullOrEmpty(activeTab)) {
         activeTab = !licStatus.Valid ? "licencia" : "general";
@@ -56,6 +57,9 @@ else if (licStatus.IsFirstInstall)
     </button>
     <button type="button" class="config-tab-btn @(activeTab == "licencia" ? "active" : "")" data-tab="licencia">
         <i class="fa-solid fa-key"></i> Licencia
+    </button>
+    <button type="button" class="config-tab-btn @(activeTab == "modulos" ? "active" : "")" data-tab="modulos">
+        <i class="fa-solid fa-puzzle-piece"></i> Módulos
     </button>
     <button type="button" class="config-tab-btn @(activeTab == "tema" ? "active" : "")" data-tab="tema">
         <i class="fa-solid fa-palette"></i> Tema
@@ -214,6 +218,57 @@ else if (licStatus.IsFirstInstall)
                         <span style="font-size:13px;color:var(--text-muted);">días antes del vencimiento</span>
                     </div>
                 </div>
+
+                <!-- SECCIÓN: RENOVACIÓN AUTOMÁTICA DE MEMBRESÍAS A CRÉDITO -->
+                <div class="form-group" style="grid-column:1/-1;background:rgba(255,255,255,0.03);border:1px solid rgba(56,189,248,0.3);border-radius:12px;padding:16px;margin-top:6px;margin-bottom:6px;">
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+                        <div style="width:34px;height:34px;border-radius:8px;background:rgba(56,189,248,0.15);display:flex;align-items:center;justify-content:center;color:#38bdf8;font-size:16px;">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </div>
+                        <div>
+                            <div style="font-weight:800;font-size:14px;color:#f8fafc;">Renovación Automática de Membresías (A Crédito)</div>
+                            <div style="font-size:11.5px;color:var(--text-muted);">
+                                Permite que al vencer el plan de un socio, el sistema lo renueve automáticamente a crédito para no bloquear su entrada (lector de huella o recepción), registrando su adeudo pendiente.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        @{
+                            var modoActual = Model.ModoRenovacionAuto ?? 0;
+                        }
+                        <label style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:8px;background:@(modoActual == 0 ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.02)");border:1.5px solid @(modoActual == 0 ? "#94a3b8" : "rgba(255,255,255,0.06)");cursor:pointer;">
+                            <input type="radio" name="ModoRenovacionAuto" value="0" @(modoActual == 0 ? "checked" : "") style="margin-top:3px;accent-color:#38bdf8;" />
+                            <div>
+                                <div style="font-weight:700;font-size:13px;color:#f8fafc;">⚪ Desactivada (Manual — Predeterminado)</div>
+                                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                                    Las membresías finalizan en su fecha estipulada. El dueño o recepcionista debe renovar manualmente cada membresía desde el perfil del socio.
+                                </div>
+                            </div>
+                        </label>
+
+                        <label style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:8px;background:@(modoActual == 1 ? "rgba(245,158,11,0.08)" : "rgba(255,255,255,0.02)");border:1.5px solid @(modoActual == 1 ? "#f59e0b" : "rgba(255,255,255,0.06)");cursor:pointer;">
+                            <input type="radio" name="ModoRenovacionAuto" value="1" @(modoActual == 1 ? "checked" : "") style="margin-top:3px;accent-color:#f59e0b;" />
+                            <div>
+                                <div style="font-weight:700;font-size:13px;color:#fbbf24;">🟡 Solo socios seleccionados (Recomendado)</div>
+                                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                                    Se renueva automáticamente solo a los socios de confianza que tengan activado el interruptor <em>"Renovación automática"</em> en su ficha o edición. Genera el cargo de adeudo sin bloquear el acceso.
+                                </div>
+                            </div>
+                        </label>
+
+                        <label style="display:flex;align-items:flex-start;gap:12px;padding:12px;border-radius:8px;background:@(modoActual == 2 ? "rgba(0,242,100,0.08)" : "rgba(255,255,255,0.02)");border:1.5px solid @(modoActual == 2 ? "#00f264" : "rgba(255,255,255,0.06)");cursor:pointer;">
+                            <input type="radio" name="ModoRenovacionAuto" value="2" @(modoActual == 2 ? "checked" : "") style="margin-top:3px;accent-color:#00f264;" />
+                            <div>
+                                <div style="font-weight:700;font-size:13px;color:#00f264;">🟢 Para todos los socios activos</div>
+                                <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+                                    Cualquier socio activo cuya membresía expire se renovará automáticamente al día siguiente con cargo de adeudo pendiente, asegurando acceso ininterrumpido a todos.
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="form-group" style="grid-column:1/-1;">
                     <label class="form-label">Imagen de fondo</label>
                     @if (AppSettings.HasCustomBg)
@@ -420,6 +475,99 @@ else if (licStatus.IsFirstInstall)
                 </div>
             </form>
         </div>
+    </div>
+</div>
+
+<div id="tabContentModulos" class="config-tab-content @(activeTab == "modulos" ? "" : "d-none")">
+    <div class="card" style="max-width:720px;">
+        <div class="card-header" style="margin-bottom:20px;">
+            <div class="card-title" style="display:flex;align-items:center;gap:10px;font-size:18px;">
+                <i class="fa-solid fa-puzzle-piece" style="color:#38bdf8;"></i> Módulos Adicionales
+            </div>
+        </div>
+
+        @{
+            bool balanceActivado = moduleLicenses.Any(x => x.Modulo == "MOD-BALANCE-MENSUAL" && x.Activo);
+        }
+        <div style="margin-bottom:20px;">
+            <div style="font-size:12px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;">Módulos disponibles</div>
+            <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px;border-radius:12px;border:1px solid @(balanceActivado ? "rgba(16,185,129,.35)" : "rgba(251,191,36,.35)") ;background:@(balanceActivado ? "rgba(16,185,129,.06)" : "rgba(251,191,36,.06)") ;">
+                <div style="display:flex;gap:12px;align-items:flex-start;">
+                    <div style="width:42px;height:42px;border-radius:10px;background:@(balanceActivado ? "rgba(16,185,129,.15)" : "rgba(251,191,36,.15)") ;color:@(balanceActivado ? "#34d399" : "#fbbf24");display:grid;place-items:center;font-size:18px;">
+                        <i class="fa-solid @(balanceActivado ? "fa-circle-check" : "fa-lock")"></i>
+                    </div>
+                    <div>
+                        <div style="font-weight:800;color:#f8fafc;">Balance mensual</div>
+                        <div style="color:#94a3b8;font-size:12px;margin-top:4px;line-height:1.5;">
+                            Controla ingresos, registra gastos y calcula la ganancia neta mensual.
+                        </div>
+                        <div style="margin-top:6px;color:@(balanceActivado ? "#34d399" : "#fbbf24");font-size:11px;font-weight:800;">
+                            @(balanceActivado ? "ACTIVO · PERMANENTE" : "MÓDULO ADICIONAL · COSTO EXTRA")
+                        </div>
+                    </div>
+                </div>
+                @if (!balanceActivado)
+                {
+                    <button type="button" onclick="solicitarModuloWhatsApp('MOD-BALANCE-MENSUAL','Balance mensual')" class="btn" style="background:#25D366;border:none;color:#0B1120;font-weight:800;white-space:nowrap;">
+                        <i class="fa-brands fa-whatsapp"></i> Solicitar
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:20px;">
+            <h4 style="font-size:14px;font-weight:700;margin-bottom:14px;color:#f8fafc;">
+                Activar módulo adquirido
+            </h4>
+            <form asp-action="ActivarModulo" method="post">
+                @Html.AntiForgeryToken()
+                <div class="form-group">
+                    <label class="form-label">Clave del módulo</label>
+                    <input type="text" name="ClaveModulo" placeholder="GYMMOD1-PAYLOAD-FIRMA"
+                           class="form-control" autocomplete="off" required />
+                    <small style="color:var(--text-muted);font-size:11.5px;margin-top:4px;">
+                        La clave queda vinculada al PC ID mostrado en la pestaña Licencia.
+                    </small>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:16px;">
+                    <i class="fa-solid fa-puzzle-piece"></i> Activar módulo
+                </button>
+            </form>
+        </div>
+
+        @if (moduleLicenses.Count == 0)
+        {
+            <div style="color:var(--text-muted);padding:16px;border:1px dashed var(--border);border-radius:10px;">
+                No hay módulos adicionales activados en este equipo.
+            </div>
+        }
+        else
+        {
+            <div style="display:grid;gap:10px;">
+                @foreach (var license in moduleLicenses)
+                {
+                    bool enabled = license.Activo;
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:10px;border:1px solid @(enabled ? "rgba(16,185,129,.35)" : "rgba(239,68,68,.35)") ;background:rgba(255,255,255,.03);">
+                        <div>
+                            <strong style="color:#f8fafc;">@license.Modulo</strong>
+                            <div style="color:@(enabled ? "#34d399" : "#f87171");font-size:12px;margin-top:3px;">
+                                @(enabled ? "Activo · Permanente" : "Desactivado")
+                            </div>
+                        </div>
+                        @if (license.Activo)
+                        {
+                            <form asp-action="DesactivarModulo" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="Modulo" value="@license.Modulo" />
+                                <button type="submit" class="btn" style="border:1px solid #ef4444;color:#f87171;background:transparent;">
+                                    Desactivar
+                                </button>
+                            </form>
+                        }
+                    </div>
+                }
+            </div>
+        }
     </div>
 </div>
 
@@ -635,6 +783,7 @@ else if (licStatus.IsFirstInstall)
 
         document.getElementById('tabContentGeneral').classList.add('d-none');
         document.getElementById('tabContentLicencia').classList.add('d-none');
+        document.getElementById('tabContentModulos').classList.add('d-none');
         document.getElementById('tabContentTema').classList.add('d-none');
         const tabRedLan = document.getElementById('tabContentRedLan');
         if (tabRedLan) tabRedLan.classList.add('d-none');
@@ -642,6 +791,9 @@ else if (licStatus.IsFirstInstall)
         if (tab === 'licencia') {
             document.getElementById('tabContentLicencia').classList.remove('d-none');
             window.location.hash = 'licencia';
+        } else if (tab === 'modulos') {
+            document.getElementById('tabContentModulos').classList.remove('d-none');
+            window.location.hash = 'modulos';
         } else if (tab === 'tema') {
             document.getElementById('tabContentTema').classList.remove('d-none');
             window.location.hash = 'tema';
@@ -662,6 +814,8 @@ else if (licStatus.IsFirstInstall)
         const tabParam = urlParams.get('tab');
         if (hash === 'licencia' || tabParam === 'licencia') {
             switchTab('licencia');
+        } else if (hash === 'modulos' || tabParam === 'modulos') {
+            switchTab('modulos');
         } else if (hash === 'tema' || tabParam === 'tema') {
             switchTab('tema');
         } else if (hash === 'redlan' || tabParam === 'redlan') {
@@ -814,6 +968,23 @@ else if (licStatus.IsFirstInstall)
             if (cleanPhone) url += 'phone=' + encodeURIComponent(cleanPhone) + '&';
             url += 'text=' + encodeURIComponent(msg);
             window.open(url, 'whatsapp_taller_win');
+        }
+    }
+
+    function solicitarModuloWhatsApp(codigoModulo, nombreModulo) {
+        const input = document.getElementById('pcIdInput');
+        const pcId = input ? input.value.trim() : '';
+        const msg = `Hola, deseo adquirir el módulo adicional de GymPro.\n\n*Módulo:* ${nombreModulo}\n*Código:* ${codigoModulo}\n*Hardware PC ID:* ${pcId}\n\nQuiero conocer el costo y activar la licencia permanente. Muchas gracias.`;
+        const phone = '@AppSettings.LicenseWhatsApp';
+        const cleanPhone = (phone && phone.trim() !== '') ? phone.trim().replace(/[^0-9]/g, '') : '';
+
+        if (window.abrirVentanaWhatsAppCentrada) {
+            window.abrirVentanaWhatsAppCentrada(cleanPhone, msg);
+        } else {
+            let url = 'https://api.whatsapp.com/send?';
+            if (cleanPhone) url += 'phone=' + encodeURIComponent(cleanPhone) + '&';
+            url += 'text=' + encodeURIComponent(msg);
+            window.open(url, 'gympro_modulo');
         }
     }
 

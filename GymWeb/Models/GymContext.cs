@@ -12,6 +12,8 @@ public partial class GymContext : DbContext
     }
 
     public virtual DbSet<Configuracion> Configuracions { get; set; }
+    public virtual DbSet<LicenciaModulo> LicenciasModulo { get; set; }
+    public virtual DbSet<Gasto> Gastos { get; set; }
 
 
     public virtual DbSet<Detallesalidum> Detallesalida { get; set; }
@@ -69,6 +71,36 @@ public partial class GymContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Gasto>(entity =>
+        {
+            entity.HasKey(e => e.IdGasto);
+            entity.ToTable("gasto");
+            entity.Property(e => e.IdGasto).HasColumnName("idGasto");
+            entity.Property(e => e.Fecha).HasColumnName("fecha");
+            entity.Property(e => e.Concepto).HasMaxLength(150).HasColumnName("concepto");
+            entity.Property(e => e.Categoria).HasMaxLength(50).HasColumnName("categoria");
+            entity.Property(e => e.Monto).HasPrecision(10, 2).HasColumnName("monto");
+            entity.Property(e => e.MetodoPago).HasMaxLength(50).HasColumnName("metodoPago");
+            entity.Property(e => e.Notas).HasMaxLength(255).HasColumnName("notas");
+            entity.Property(e => e.IdEstado).HasColumnName("idEstado").HasDefaultValue(1);
+            entity.Property(e => e.IdUsuarioCreo).HasColumnName("idUsuarioCreo");
+            entity.Property(e => e.FechaCreacion).HasColumnName("fechaCreacion");
+        });
+
+        modelBuilder.Entity<LicenciaModulo>(entity =>
+        {
+            entity.HasKey(e => e.IdLicenciaModulo);
+            entity.ToTable("licencia_modulo");
+            entity.Property(e => e.IdLicenciaModulo).HasColumnName("idLicenciaModulo");
+            entity.Property(e => e.Modulo).HasMaxLength(100).HasColumnName("modulo");
+            entity.Property(e => e.PcId).HasMaxLength(64).HasColumnName("pc_id");
+            entity.Property(e => e.ClaveActivacion).HasColumnType("text").HasColumnName("clave_activacion");
+            entity.Property(e => e.FechaActivacion).HasColumnName("fecha_activacion");
+            entity.Property(e => e.FechaExpiracion).HasColumnName("fecha_expiracion");
+            entity.Property(e => e.Activo).HasColumnName("activo").HasDefaultValue(true);
+            entity.HasIndex(e => new { e.Modulo, e.PcId }).IsUnique();
+        });
+
         modelBuilder.Entity<Configuracion>(entity =>
         {
             entity.HasKey(e => e.IdConfiguracion).HasName("PRIMARY");
@@ -99,6 +131,7 @@ public partial class GymContext : DbContext
             entity.Property(e => e.MonedaSimbolo).HasMaxLength(10).HasColumnName("moneda_simbolo");
             entity.Property(e => e.MonedaCodigo).HasMaxLength(10).HasColumnName("moneda_codigo");
             entity.Property(e => e.Lada).HasMaxLength(10).HasColumnName("lada");
+            entity.Property(e => e.ModoRenovacionAuto).HasColumnName("modo_renovacion_auto").HasDefaultValue(0);
         });
 
         modelBuilder.Entity<Detallesalidum>(entity =>
@@ -355,6 +388,7 @@ public partial class GymContext : DbContext
             entity.ToTable("socio");
 
             entity.Property(e => e.TipoDocumento).HasMaxLength(45).HasColumnName("tipo_documento").HasDefaultValue("S/N");
+            entity.Property(e => e.RenovacionAutomatica).HasColumnName("renovacion_automatica").HasDefaultValue(0);
 
             entity.HasIndex(e => e.IdEstado, "fk_Socio_Estado1");
 
